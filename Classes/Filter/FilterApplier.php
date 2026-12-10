@@ -19,6 +19,7 @@ final readonly class FilterApplier
     public function __construct(
         private FieldCatalog $fieldCatalog,
         private FieldHandlerRegistry $handlers,
+        private WorkspaceOverlay $workspaceOverlay,
     ) {}
 
     /**
@@ -30,12 +31,15 @@ final readonly class FilterApplier
         return $requestedTable === $table || ($requestedTable === '' && !empty($group['overview']));
     }
 
+    /**
+     * In a workspace the rule tree is decided by the version of a record wherever it has one, see WorkspaceOverlay.
+     */
     public function apply(QueryBuilder $queryBuilder, string $table, array $group): void
     {
         $count = 0;
         $expression = $this->buildGroup($queryBuilder, $table, $this->fieldCatalog->getFields($table), $group, 1, $count);
         if ($expression !== null) {
-            $queryBuilder->andWhere($expression);
+            $queryBuilder->andWhere($this->workspaceOverlay->decideByShownRow($queryBuilder, $table, $expression));
         }
     }
 

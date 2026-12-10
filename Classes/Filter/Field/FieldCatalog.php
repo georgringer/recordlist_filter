@@ -8,6 +8,7 @@ use GeorgRinger\RecordlistFilter\Filter\Handler\DateHandler;
 use GeorgRinger\RecordlistFilter\Filter\Handler\FieldContext;
 use GeorgRinger\RecordlistFilter\Filter\Handler\FieldHandlerRegistry;
 use GeorgRinger\RecordlistFilter\Filter\Handler\NumberHandler;
+use GeorgRinger\RecordlistFilter\Filter\Handler\UidHandler;
 use TYPO3\CMS\Core\Localization\LanguageService;
 use TYPO3\CMS\Core\Schema\Capability\TcaSchemaCapability;
 use TYPO3\CMS\Core\Schema\Field\FieldTypeInterface;
@@ -70,7 +71,7 @@ final readonly class FieldCatalog
     {
         $languageService = $this->getLanguageService();
         $fields = [
-            'uid' => new Field('uid', $languageService->sL('recordlist_filter.messages:system.uid'), true, FieldType::Number, NumberHandler::class),
+            'uid' => new Field('uid', $languageService->sL('recordlist_filter.messages:system.uid'), true, FieldType::Number, UidHandler::class),
             'pid' => new Field('pid', $languageService->sL('recordlist_filter.messages:system.pid'), true, FieldType::Number, NumberHandler::class),
         ];
         foreach ($systemFieldNames as $labelKey => $name) {

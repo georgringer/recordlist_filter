@@ -23,3 +23,32 @@ through autoconfiguration.
 
 A handler never decides what a user may see. That is checked before, in
 :php:`FieldAccess`.
+
+..  _development-handlers-workspaces:
+
+Handlers and workspaces
+=======================
+
+In a workspace the record list shows the version of a record instead of the
+live record. The filter therefore uses the expression of :php:`build()` twice:
+for the row of the record list, and for the version of a record in a
+sub-select on the same table. Inside that sub-select the name of the table
+means the version. An expression works in both places if it follows these
+rules:
+
+*   Refer to a column of the record without a table name, or with
+    :php:`$table`.
+*   Compare the UID of the record in an MM table with
+    :php:`$table . '.uid'`. A version has MM rows of its own.
+*   Records of another table that point to the record store the UID of the
+    live record, also for a version. Compare them with
+    :php:`WorkspaceOverlay::getLiveUid()`.
+*   Restrict the records of another table with
+    :php:`WorkspaceOverlay::buildRecordsRestriction()`. It leaves the records
+    as the workspace has them, without those that are deleted there.
+
+Both methods of
+:php:`GeorgRinger\\RecordlistFilter\\Filter\\WorkspaceOverlay` return plain
+SQL in the live workspace and for tables without versions, so a handler does
+not have to tell the cases apart. :php:`ChildRecordsHandler` shows how they
+are used.

@@ -1,0 +1,7 @@
+"tx_testworkspaces_child"
+,"uid","pid","title","parent"
+,1,5,"child of child-unchanged",11
+,2,5,"child of child-deleted",13
+,3,5,"child of parent-changed",14
+,4,1,"child of parent-moved",15
+,5,5,"child of child-deleted-elsewhere",16

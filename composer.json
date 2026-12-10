@@ -15,6 +15,7 @@
 		"typo3/cms-core": "^14.3 || 15.0.*@dev"
 	},
 	"require-dev": {
+		"typo3/cms-workspaces": "^14.3 || 15.0.*@dev",
 		"typo3/testing-framework": "dev-main"
 	},
 	"autoload": {

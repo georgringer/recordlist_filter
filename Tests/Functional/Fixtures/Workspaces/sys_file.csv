@@ -1,0 +1,3 @@
+"sys_file"
+,"uid","pid","storage","type","identifier","identifier_hash","folder_hash","extension","mime_type","name","sha1","size"
+,1,0,1,2,"/image.png","a","b","png","image/png","image.png","c",10

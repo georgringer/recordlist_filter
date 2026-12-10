@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace GeorgRinger\RecordlistFilter\Filter\Field;
 
+use GeorgRinger\RecordlistFilter\Filter\WorkspaceOverlay;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Database\Query\Restriction\DeletedRestriction;
@@ -13,7 +14,8 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 /**
  * The records a relation field can point to, as the options of its value select. Records that form a
- * tree (categories) come in tree order with their depth, all others sorted by label.
+ * tree (categories) come in tree order with their depth, all others sorted by label. In a workspace they
+ * are the records as that workspace has them: with the title of their version, without those deleted there.
  */
 final readonly class RelationOptionsLoader
 {
@@ -22,6 +24,7 @@ final readonly class RelationOptionsLoader
     public function __construct(
         private TcaSchemaFactory $schemaFactory,
         private ConnectionPool $connectionPool,
+        private WorkspaceOverlay $workspaceOverlay,
     ) {}
 
     /**
@@ -33,6 +36,7 @@ final readonly class RelationOptionsLoader
         $queryBuilder = $this->connectionPool->getQueryBuilderForTable($table);
         $queryBuilder->getRestrictions()->removeAll()->add(GeneralUtility::makeInstance(DeletedRestriction::class));
         $queryBuilder->select('*')->from($table)->setMaxResults(self::MAX_OPTIONS);
+        $queryBuilder->andWhere($this->workspaceOverlay->buildRecordsRestriction($queryBuilder, $table));
         $schema = $this->schemaFactory->get($table);
         if ($schema->hasCapability(TcaSchemaCapability::Language)) {
             $languageField = $schema->getCapability(TcaSchemaCapability::Language)->getLanguageField()->getName();
@@ -41,6 +45,10 @@ final readonly class RelationOptionsLoader
         $labels = [];
         $parents = [];
         foreach ($queryBuilder->executeQuery()->fetchAllAssociative() as $row) {
+            // A version stands in for its live record, relations point to the uid of that one
+            if ((int)($row['t3ver_oid'] ?? 0) > 0) {
+                $row['uid'] = $row['t3ver_oid'];
+            }
             $uid = (string)$row['uid'];
             $labels[$uid] = BackendUtility::getRecordTitle($table, $row) . ' [' . $row['uid'] . ']';
             $parents[$uid] = $parentField !== null ? (string)(int)($row[$parentField] ?? 0) : '0';

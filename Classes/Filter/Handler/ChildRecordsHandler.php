@@ -7,9 +7,9 @@ namespace GeorgRinger\RecordlistFilter\Filter\Handler;
 use GeorgRinger\RecordlistFilter\Filter\Field\Field;
 use GeorgRinger\RecordlistFilter\Filter\Field\FieldType;
 use GeorgRinger\RecordlistFilter\Filter\Field\Relation;
+use GeorgRinger\RecordlistFilter\Filter\WorkspaceOverlay;
 use TYPO3\CMS\Core\Database\Query\QueryBuilder;
 use TYPO3\CMS\Core\Database\Query\Restriction\DeletedRestriction;
-use TYPO3\CMS\Core\Database\Query\Restriction\WorkspaceRestriction;
 use TYPO3\CMS\Core\Schema\Field\FieldTypeInterface;
 use TYPO3\CMS\Core\Schema\Field\RelationalFieldTypeInterface;
 use TYPO3\CMS\Core\Schema\RelationshipType;
@@ -18,7 +18,8 @@ use TYPO3\CMS\Core\Schema\TcaSchemaFactory;
 /**
  * Inline records and files: the records of another table point to this record (`foreign_field`). The column of this
  * record only counts them, so a rule asks whether there are any, or how many. Only children that exist and belong to this
- * field count: not deleted ones, not those of another table or another field that share the child table.
+ * field count: not deleted ones, not those of another table or another field that share the child table. In a workspace
+ * they count as that workspace has them: with those added there, without those deleted there.
  */
 final readonly class ChildRecordsHandler implements FieldHandler
 {
@@ -27,6 +28,7 @@ final readonly class ChildRecordsHandler implements FieldHandler
     public function __construct(
         private TcaSchemaFactory $schemaFactory,
         private CountCondition $count,
+        private WorkspaceOverlay $workspaceOverlay,
     ) {}
 
     public static function isChildRelation(FieldTypeInterface $field): bool
@@ -72,7 +74,8 @@ final readonly class ChildRecordsHandler implements FieldHandler
         }
         $childTable = $relation->table();
         $child = $queryBuilder->quoteIdentifier($childTable);
-        $parentUid = $queryBuilder->quoteIdentifier($table . '.uid');
+        // Children point to the live record, also those of its version in a workspace
+        $parentUid = $this->workspaceOverlay->getLiveUid($queryBuilder, $table);
         $pointsToParent = $queryBuilder->quoteIdentifier($childTable . '.' . $relation->foreignField) . ' = ' . $parentUid;
         if ($relation->symmetricField !== null) {
             $pointsToParent = '(' . $pointsToParent . ' OR ' . $queryBuilder->quoteIdentifier($childTable . '.' . $relation->symmetricField) . ' = ' . $parentUid . ')';
@@ -84,9 +87,12 @@ final readonly class ChildRecordsHandler implements FieldHandler
         foreach ($relation->matchFields as $column => $matchValue) {
             $conditions[] = $queryBuilder->quoteIdentifier($childTable . '.' . $column) . ' = ' . $queryBuilder->createNamedParameter($matchValue);
         }
-        // The children are restricted like the core does when it reads them: not deleted, and only those of the live workspace
-        foreach ([new DeletedRestriction(), new WorkspaceRestriction((int)($GLOBALS['BE_USER']->workspace ?? 0))] as $restriction) {
-            $restrictionExpression = $restriction->buildExpression([$childTable => $childTable], $queryBuilder->expr());
+        // The children are restricted to those that exist: not deleted, and in a workspace as that workspace has them
+        $restrictions = [
+            (new DeletedRestriction())->buildExpression([$childTable => $childTable], $queryBuilder->expr()),
+            $this->workspaceOverlay->buildRecordsRestriction($queryBuilder, $childTable),
+        ];
+        foreach ($restrictions as $restrictionExpression) {
             if ($restrictionExpression->count() > 0) {
                 $conditions[] = (string)$restrictionExpression;
             }

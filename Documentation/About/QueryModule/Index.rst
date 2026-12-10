@@ -38,5 +38,5 @@ Limits
 ======
 
 *   The module searches live records. Deleted records and workspace versions
-    are not part of the result.
+    are not part of the result. It is only available in the live workspace.
 *   The CSV export contains at most 50,000 rows.
